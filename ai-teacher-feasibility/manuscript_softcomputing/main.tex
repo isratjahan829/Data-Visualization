@@ -1,15 +1,15 @@
-%% Soft Computing (Springer) submission -- Springer Nature LaTeX template (sn-jnl.cls).
-%% Compiles directly on Overleaf (fallback layout via sn-compat.tex). For the exact
-%% Springer layout add sn-jnl.cls and sn-basic.bst from Overleaf's official
-%% "Springer Nature LaTeX Template" (see README.txt).
-% If the Springer Nature class is present (official Overleaf template), use it;
-% otherwise fall back to a compatible layout so the project compiles anywhere.
-\IfFileExists{sn-jnl.cls}{%
+%% Soft Computing (Springer) submission -- self-contained Overleaf project.
+%% * With the official Springer Nature class (sn-jnl.cls + sn-basic.bst in the project,
+%%   e.g. from Overleaf's "Springer Nature LaTeX Template") the exact journal layout is used.
+%% * Without it, the same file falls back to article.cls with equivalent commands,
+%%   so the project always compiles. No other .tex/.cls file is needed.
+\newif\ifsnjnl
+\IfFileExists{sn-jnl.cls}{\snjnltrue}{\snjnlfalse}
+\ifsnjnl
   \documentclass[pdflatex,sn-basic]{sn-jnl}% author-year references (Springer basic)
-}{%
+\else
   \documentclass[11pt]{article}
-  \input{sn-compat.tex}
-}
+\fi
 
 \usepackage{graphicx}
 \usepackage{multirow}
@@ -21,6 +21,47 @@
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
 \IfFileExists{xurl.sty}{\usepackage{xurl}}{}
+
+%% ---- Fallback: Springer Nature front-matter commands on top of article.cls ----
+\makeatletter
+\ifsnjnl\else
+  \usepackage[T1]{fontenc}
+  \usepackage[a4paper,margin=2.5cm]{geometry}
+  \usepackage[authoryear,round]{natbib}
+  \bibliographystyle{plainnat}
+  \usepackage[hidelinks]{hyperref}
+  \usepackage{setspace}
+  \onehalfspacing
+  \newcommand{\fnm}[1]{#1}
+  \newcommand{\sur}[1]{#1}
+  \newcommand{\orgdiv}[1]{#1}
+  \newcommand{\orgname}[1]{#1}
+  \newcommand{\orgaddress}[1]{#1}
+  \newcommand{\city}[1]{#1}
+  \newcommand{\country}[1]{#1}
+  \newcommand{\email}[1]{\gdef\sn@email{#1}}
+  \gdef\sn@email{}\gdef\sn@affil{}\gdef\sn@abstract{}\gdef\sn@keywords{}
+  \def\author{\@ifstar{\sn@author}{\sn@author}}
+  \def\sn@author[#1]#2{\gdef\@author{#2}}
+  \newcommand{\affil}{\@ifstar{\sn@affilcmd}{\sn@affilcmd}}
+  \def\sn@affilcmd[#1]#2{\gdef\sn@affil{#2}}
+  \renewcommand{\title}[2][]{\gdef\@title{#2}}
+  \renewcommand{\abstract}[1]{\gdef\sn@abstract{#1}}
+  \newcommand{\keywords}[1]{\gdef\sn@keywords{#1}}
+  \renewcommand{\maketitle}{%
+    \begin{center}
+      {\Large\bfseries\@title\par}\vspace{1em}
+      {\large\@author\textsuperscript{*}\par}\vspace{0.4em}
+      {\small\sn@affil\par
+       \textsuperscript{*}Corresponding author. E-mail: \texttt{\sn@email}\par}
+    \end{center}
+    \vspace{1em}
+    \noindent\textbf{Abstract.} \sn@abstract\par\medskip
+    \noindent\textbf{Keywords:} \sn@keywords\par\bigskip}
+  \newcommand{\backmatter}{}
+  \newcommand{\bmhead}[1]{\paragraph*{#1}}
+\fi
+\makeatother
 
 \theoremstyle{plain}
 \newtheorem{proposition}{Proposition}
