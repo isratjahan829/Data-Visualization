@@ -1,0 +1,6 @@
+dataset,n,features,positive,pos_rate,missing_pct
+Heart (Cleveland),303,13,165,54.5,0.0
+Diabetes (Pima),768,8,268,34.9,10.6
+CKD,400,24,248,62.0,10.5
+Liver (ILPD),583,10,416,71.4,0.1
+Breast cancer (WDBC),569,30,212,37.3,0.0

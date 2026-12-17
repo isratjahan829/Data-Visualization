@@ -1,0 +1,375 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{makecell}
+\usepackage{xcolor}
+\usepackage{url}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{\sc e}\kern-.125emX}}
+
+\begin{document}
+
+\title{Comparative Analysis of Machine Learning Algorithms for Multi-Disease Detection Using Electronic Health Records and Clinical Datasets}
+
+\author{\IEEEauthorblockN{First Author}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{University Name}\\
+City, Country \\
+email@domain.com}
+\and
+\IEEEauthorblockN{Second Author}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{University Name}\\
+City, Country \\
+email@domain.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Machine learning (ML) is increasingly used to screen for disease from routinely
+collected clinical data, yet published comparisons are often limited to a single
+disease, a single train/test split, and accuracy alone, which makes it hard to
+know which algorithm to choose for a new clinical task. This paper presents a
+controlled comparison of nine supervised classifiers---logistic regression (LR),
+Gaussian naive Bayes (NB), $k$-nearest neighbours (KNN), decision tree (DT),
+support vector machine (SVM), multilayer perceptron (MLP), random forest (RF),
+XGBoost (XGB) and LightGBM (LGBM)---on five public clinical datasets covering
+heart disease, diabetes, chronic kidney disease, liver disease and breast cancer
+(2{,}623 patients in total). All models share one leakage-free preprocessing
+pipeline and are evaluated with $3\times10$-fold repeated stratified
+cross-validation using accuracy, F1, ROC-AUC and Matthews correlation coefficient
+(MCC), followed by Friedman and Holm-corrected Wilcoxon tests. Differences
+between algorithms are statistically significant (Friedman $\chi^2=298.2$,
+$p<10^{-59}$ on AUC). Regularised logistic regression obtains the best mean rank
+(AUC rank 3.43, mean AUC 0.898), closely followed by random forest (3.88, 0.895)
+and the two gradient-boosting methods, while single decision trees rank last.
+The dataset, rather than the algorithm, explains most of the variance:
+mean AUC ranges from 0.99 on kidney disease to 0.71 on liver disease. We also show
+that accuracy and F1 can reward degenerate classifiers on imbalanced data, and
+recommend MCC and AUC as primary metrics for clinical model selection. Code and
+results are released for reproducibility.
+\end{abstract}
+
+\begin{IEEEkeywords}
+machine learning, disease prediction, electronic health records, clinical decision support, gradient boosting, model comparison, statistical testing
+\end{IEEEkeywords}
+
+\section{Introduction}
+Chronic non-communicable diseases such as cardiovascular disease, diabetes,
+chronic kidney disease (CKD), liver disease and cancer account for the majority of
+deaths worldwide, and early detection substantially improves outcomes.
+Electronic health records (EHRs) and routine laboratory panels already contain the
+signals needed for screening---blood pressure, glucose, creatinine, bilirubin,
+haemoglobin, cytological measurements---and ML models trained on such tabular
+data are now a central component of clinical decision support
+systems~\cite{rajkomar2019,shickel2018}.
+
+A large body of work proposes ML models for individual diseases, e.g.\ hybrid
+random-forest/linear models for heart disease~\cite{mohan2019}. However, three
+problems limit how much these studies tell a practitioner choosing an algorithm
+for a \emph{new} task. First, most studies consider one disease, so it is
+unclear whether a winning algorithm generalises across clinical domains~\cite{uddin2019}.
+Second, many report a single random train/test split and accuracy only, which on
+small, imbalanced medical datasets yields high-variance and sometimes misleading
+estimates~\cite{chicco2020}. Third, statistical significance of differences
+between algorithms is rarely tested~\cite{demsar2006}. Systematic reviews have
+in fact found no performance benefit of complex ML over logistic regression
+for many clinical prediction problems~\cite{christodoulou2019}.
+
+This paper addresses these gaps with a reproducible multi-disease benchmark.
+Our contributions are:
+\begin{itemize}
+\item A unified, leakage-free pipeline that evaluates nine widely used classifiers,
+from linear models to gradient-boosted trees and neural networks, on five public
+clinical datasets covering five distinct diseases.
+\item A rigorous evaluation using repeated stratified cross-validation, four
+complementary metrics (accuracy, F1, ROC-AUC, MCC), and non-parametric
+statistical testing (Friedman, Wilcoxon signed-rank with Holm correction).
+\item An analysis of when model choice matters, showing that dataset
+difficulty dominates algorithm choice, that well-regularised LR is a very
+strong baseline, and that accuracy/F1 can hide clinically useless classifiers.
+\end{itemize}
+
+\section{Related Work}
+Clinical prediction from structured EHR data has been studied extensively;
+Shickel \emph{et al.}~\cite{shickel2018} survey deep-learning approaches, and
+Rajkomar \emph{et al.}~\cite{rajkomar2019} discuss opportunities and risks of ML
+in medicine. For heart disease, the Cleveland data~\cite{detrano1989} is a
+standard benchmark, and Mohan \emph{et al.}~\cite{mohan2019} report gains from
+combining RF with linear models. The Pima diabetes data~\cite{smith1988}, the
+Wisconsin diagnostic breast cancer (WDBC) data~\cite{street1993}, the UCI CKD
+data~\cite{rubini2015} and the Indian Liver Patient Dataset
+(ILPD)~\cite{ramana2012} are similarly popular single-disease benchmarks.
+Uddin \emph{et al.}~\cite{uddin2019} reviewed comparative studies of supervised
+algorithms for disease prediction and found SVM and RF to be the most frequently
+used, with RF most often reported as most accurate; however, the reviewed studies
+used heterogeneous protocols. Christodoulou \emph{et al.}~\cite{christodoulou2019}
+found that once comparisons are performed fairly, ML models rarely outperform
+logistic regression. On general tabular data, tree ensembles still tend to
+outperform deep networks~\cite{grinsztajn2022}. Demšar~\cite{demsar2006}
+established the Friedman test with post-hoc procedures as the recommended way to
+compare classifiers across multiple datasets, and Chicco and
+Jurman~\cite{chicco2020} argue for MCC over accuracy and F1 in binary
+classification. Our study combines these methodological recommendations in a
+single multi-disease comparison.
+
+\section{Materials and Methods}
+
+\subsection{Datasets}
+We use five public, de-identified clinical datasets (Table~\ref{tab:data}).
+Each is a binary task: disease present vs.\ absent.
+\emph{Heart (Cleveland)}~\cite{detrano1989}: 303 patients with 13 attributes
+(age, sex, chest-pain type, resting blood pressure, cholesterol, ECG findings,
+maximum heart rate, exercise-induced angina, ST depression, number of major
+vessels, thallium scan); we use the widely distributed 303-record version with
+its binary \texttt{target} label. \emph{Diabetes (Pima)}~\cite{smith1988}: 768
+female patients of Pima Indian heritage with 8 attributes, including plasma
+glucose, insulin, BMI and diabetes pedigree function; physiologically impossible
+zero values of glucose, blood pressure, skin thickness, insulin and BMI were
+recoded as missing. \emph{CKD}~\cite{rubini2015}: 400 patients with 24 EHR
+attributes (11 numerical laboratory values, e.g.\ serum creatinine, blood urea,
+haemoglobin, packed cell volume, and 13 nominal ones, e.g.\ hypertension, diabetes,
+appetite, pedal oedema). \emph{Liver (ILPD)}~\cite{ramana2012}: 583 patients
+with 10 attributes (age, gender, bilirubin, alkaline phosphatase, ALT, AST,
+proteins, albumin, A/G ratio). \emph{Breast cancer (WDBC)}~\cite{street1993}:
+569 fine-needle aspirates with 30 cytological features; the positive class is
+malignant.
+
+\begin{table}[t]
+\caption{Characteristics of the five clinical datasets}
+\label{tab:data}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}
+\toprule
+Dataset (disease) & Patients & Features & Positive (\%) & Missing (\%) \\
+\midrule
+Heart (Cleveland) & 303 & 13 & 54.5 & 0.0 \\
+Diabetes (Pima)   & 768 & 8  & 34.9 & 10.6 \\
+CKD               & 400 & 24 & 62.0 & 10.5 \\
+Liver (ILPD)      & 583 & 10 & 71.4 & 0.1 \\
+Breast (WDBC)     & 569 & 30 & 37.3 & 0.0 \\
+\midrule
+Total             & 2{,}623 & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The datasets differ in size, dimensionality, class balance (34.9\%--71.4\%
+positives) and missingness (up to 10.6\% of cells), which makes them a useful
+testbed for how robust each algorithm is to typical EHR data characteristics.
+
+\subsection{Preprocessing}
+All preprocessing is part of a single scikit-learn~\cite{pedregosa2011}
+pipeline that is fitted on the training folds only and then applied to the
+held-out fold, preventing information leakage. Numerical features are imputed
+with the training-fold median and standardised to zero mean and unit variance.
+Categorical features (e.g.\ chest-pain type, thallium result, gender and the
+nominal CKD attributes) are imputed with the most frequent category and one-hot
+encoded; categories unseen in training are ignored. No feature selection or
+resampling was applied, so that differences reflect the classifiers themselves.
+
+\subsection{Classifiers}
+Nine algorithms representing the main families used in clinical ML were
+compared, with fixed, commonly used hyperparameters shared across all datasets:
+\textbf{LR}: $\ell_2$-regularised logistic regression ($C=1$);
+\textbf{NB}: Gaussian naive Bayes;
+\textbf{KNN}: $k=7$, Euclidean distance;
+\textbf{DT}: CART tree, maximum depth 6;
+\textbf{SVM}~\cite{cortes1995}: RBF kernel, $C=1$, Platt-scaled probabilities;
+\textbf{MLP}: two hidden layers (64, 32), ReLU, Adam, $\alpha=10^{-3}$, early stopping;
+\textbf{RF}~\cite{breiman2001}: 300 trees;
+\textbf{XGB}~\cite{chen2016}: 300 trees, depth 4, learning rate 0.05, subsampling 0.9/0.8;
+\textbf{LGBM}~\cite{ke2017}: 300 trees, 15 leaves, learning rate 0.05.
+Using one configuration per algorithm, rather than per-dataset tuning, mirrors
+how a practitioner would deploy an ``off-the-shelf'' model on a new disease and
+avoids the optimistic bias of tuning without nested validation.
+
+\subsection{Evaluation Protocol}
+Each model is evaluated with repeated stratified $10$-fold cross-validation
+with 3 repetitions (30 train/test splits per dataset, 1{,}350 fitted models in
+total). On each held-out fold we compute accuracy, precision, recall (sensitivity),
+F1, the area under the ROC curve (AUC), and MCC,
+\begin{equation}
+\mathrm{MCC}=\frac{TP\,TN-FP\,FN}{\sqrt{(TP{+}FP)(TP{+}FN)(TN{+}FP)(TN{+}FN)}},
+\end{equation}
+which is high only if a classifier performs well on both classes~\cite{chicco2020}.
+A decision threshold of 0.5 is used for threshold-dependent metrics. We report
+the mean over the 30 folds.
+
+For statistical comparison we follow Demšar~\cite{demsar2006}: models are ranked
+within each of the 150 (dataset, fold) blocks, and the Friedman test checks
+whether mean ranks differ. The best-ranked model is then compared with every
+other model by a two-sided Wilcoxon signed-rank test over paired fold scores,
+with Holm's step-down correction~\cite{holm1979} for the eight comparisons.
+Experiments were run in Python 3 with scikit-learn~\cite{pedregosa2011},
+XGBoost~\cite{chen2016} and LightGBM~\cite{ke2017}, using a fixed random seed
+(42).
+
+\begin{table*}[t]
+\caption{Cross-validated performance (mean over $3\times10$ folds) of nine classifiers on five disease datasets. Acc = accuracy, AUC = area under the ROC curve, MCC = Matthews correlation coefficient. Best value per dataset and metric in bold. Mean fold standard deviation of AUC: Heart 0.059, Diabetes 0.050, CKD 0.020, Liver 0.058, Breast 0.014.}
+\label{tab:main}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{l|cccc|cccc|cccc|cccc|cccc}
+\toprule
+& \multicolumn{4}{c|}{Heart (Cleveland)} & \multicolumn{4}{c|}{Diabetes (Pima)} & \multicolumn{4}{c|}{CKD} & \multicolumn{4}{c|}{Liver (ILPD)} & \multicolumn{4}{c}{Breast cancer (WDBC)} \\
+Model & Acc & F1 & AUC & MCC & Acc & F1 & AUC & MCC & Acc & F1 & AUC & MCC & Acc & F1 & AUC & MCC & Acc & F1 & AUC & MCC \\
+\midrule
+\csname @@input\endcsname tables/main.tex 
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Results}
+
+\subsection{Per-Disease Performance}
+Table~\ref{tab:main} reports all metrics, and Fig.~\ref{fig:heat} visualises
+AUC. Performance is dominated by the dataset. On \textbf{CKD} and
+\textbf{breast cancer}, nearly all models exceed 0.98 AUC; the best results are
+SVM on CKD (accuracy 0.989, MCC 0.978) and LR on WDBC (accuracy 0.978, F1 0.970,
+MCC 0.953, AUC 0.995, with SVM reaching the highest AUC of 0.996). These tasks are
+close to linearly separable in a few highly informative laboratory or cytological
+features (for CKD, routinely measured markers such as serum creatinine, haemoglobin and urine specific gravity), so
+added model capacity offers little benefit.
+
+On \textbf{heart disease}, LR is best on every metric (accuracy 0.855, F1 0.871,
+AUC 0.918, MCC 0.711), followed by SVM (AUC 0.906) and RF (0.909). On
+\textbf{diabetes}, LR has the highest accuracy (0.766) and AUC (0.837), whereas RF
+gives the best F1 (0.644) and MCC (0.474), reflecting its higher sensitivity
+(0.619 vs.\ 0.552). \textbf{Liver disease} is the hardest task: the best AUC is
+only 0.757 (RF), and MCC never exceeds 0.352.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/auc_heatmap.pdf}
+\caption{Mean cross-validated ROC-AUC for each classifier (columns) and disease dataset (rows). Darker is better.}
+\label{fig:heat}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/roc_curves.pdf}
+\caption{Out-of-fold ROC curves (first CV repetition) of five representative classifiers on each dataset.}
+\label{fig:roc}
+\end{figure*}
+
+\subsection{When Accuracy and F1 Mislead}
+The liver dataset illustrates why metric choice matters in clinical settings.
+SVM attains the highest F1 on ILPD (0.831) and an accuracy of 0.712, which would
+make it look competitive, yet its MCC is only 0.017: with 71.4\% positive
+patients it predicts almost everyone as diseased (recall 0.992), i.e.\ it has
+essentially no ability to identify healthy patients. MLP behaves similarly (MCC
+0.024). Conversely, NB has the \emph{lowest} accuracy (0.560) and F1 (0.562) on
+ILPD but the \emph{highest} MCC (0.352), because it trades sensitivity for much
+higher precision (0.957). The ROC curves in Fig.~\ref{fig:roc} confirm that SVM's
+ranking of liver patients is clearly worse than that of LR, RF or XGB. Reporting
+only accuracy or F1, as many single-disease studies do, would therefore select a
+clinically useless model; threshold-free AUC and class-balanced MCC should be
+primary criteria, and the decision threshold should be calibrated to the
+clinical cost of false negatives versus false positives.
+
+\subsection{Overall Ranking and Statistical Significance}
+Table~\ref{tab:rank} and Fig.~\ref{fig:rank} summarise performance across all
+diseases. The Friedman test rejects the hypothesis that all algorithms perform
+equally on AUC ($\chi^2_8=298.2$, $p=9.8\times10^{-60}$), F1 ($\chi^2_8=241.0$,
+$p=1.4\times10^{-47}$) and accuracy ($\chi^2_8=283.9$, $p=1.1\times10^{-56}$).
+LR achieves the best mean AUC rank (3.43), the highest mean AUC (0.898), F1
+(0.854) and MCC (0.661). RF is a close second (rank 3.88, mean AUC 0.895), and
+its difference from LR is only marginally significant after Holm correction
+($p=0.024$). XGB and LGBM follow (ranks 4.18 and 4.54) and are significantly
+worse than LR ($p<10^{-3}$), although the absolute AUC gap is below 0.015. SVM is
+strong on F1 (rank 3.79, second best) but weaker on AUC, largely because of the
+liver dataset. NB, KNN and MLP form a middle group, and the single DT is clearly
+the worst (AUC rank 7.67, mean AUC 0.821), consistent with the high variance of
+single trees.
+
+\begin{table}[t]
+\caption{Mean rank over 150 (dataset, fold) blocks (lower is better), mean metrics over the five datasets, and Holm-adjusted Wilcoxon $p$-value of AUC versus the best model (LR)}
+\label{tab:rank}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{lcccccc}
+\toprule
+Model & \makecell{AUC\\rank} & \makecell{F1\\rank} & \makecell{Mean\\AUC} & \makecell{Mean\\F1} & \makecell{Mean\\MCC} & $p_{\text{Holm}}$ \\
+\midrule
+\csname @@input\endcsname tables/ranks.tex 
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/avg_rank.pdf}
+\caption{Mean Friedman rank of each classifier on AUC and F1 across 150 (dataset, fold) blocks; lower is better.}
+\label{fig:rank}
+\end{figure}
+
+\section{Discussion}
+\textit{Simple models are strong baselines.} With careful preprocessing
+(imputation, scaling, one-hot encoding) and regularisation, LR matched or beat all
+ensembles and the neural network in AUC on four of five diseases. This agrees with the
+systematic review of Christodoulou \emph{et al.}~\cite{christodoulou2019} and
+reflects the small sample sizes (303--768 patients) and the strong, largely
+monotonic relationship between clinical risk factors and disease. LR also offers
+interpretable coefficients and well-calibrated probabilities, both important for
+clinical acceptance.
+
+\textit{Tree ensembles are the most robust non-linear choice.} RF, XGB and LGBM
+were never far from the best model on any dataset and achieved the best AUC on
+the hardest, most imbalanced task (liver), where non-linear interactions between
+enzyme levels appear to matter. They are therefore a safe default when the
+relationship between features and outcome is unknown, in line with general
+tabular-data benchmarks~\cite{grinsztajn2022}.
+
+\textit{Kernel, distance and neural models are sensitive to the data.} SVM,
+KNN and MLP performed well on clean, balanced datasets but degraded on
+imbalanced ILPD, where the SVM and MLP collapsed toward the majority class. On
+datasets of a few hundred records the MLP has no advantage over simpler models.
+
+\textit{Practical recommendation.} For a new EHR-based disease detection task we
+recommend (i) a leakage-free pipeline with in-fold imputation and encoding,
+(ii) LR and a tree ensemble (RF or gradient boosting) as the first two candidates,
+(iii) repeated stratified CV and statistical testing rather than a single
+split, and (iv) MCC and AUC, plus sensitivity at a clinically chosen threshold,
+instead of accuracy alone.
+
+\textit{Limitations.} The datasets are small, mostly single-centre and
+retrospective, and some come from narrow populations (e.g.\ Pima women,
+Indian liver patients), so absolute performance should not be expected to
+transfer to other hospitals without external validation~\cite{collins2015}.
+The 303-record Cleveland heart file is a widely redistributed derivative of
+the original UCI data whose labels are used as distributed. Each dataset
+models one disease independently; true multi-label prediction from a single
+longitudinal EHR, hyperparameter tuning with nested CV, probability calibration,
+cost-sensitive thresholds and explainability analysis (e.g.\ SHAP) are left for
+future work. Fold-level Friedman blocks are not fully independent because of
+repeated CV, so $p$-values should be read as indicative.
+
+\section{Conclusion}
+We compared nine ML algorithms for the detection of five diseases---heart
+disease, diabetes, chronic kidney disease, liver disease and breast cancer---from
+clinical and EHR-derived tabular data under a single, leakage-free and
+statistically rigorous protocol. Differences between algorithms are significant
+but small compared with differences between diseases. Regularised logistic
+regression obtained the best overall rank and mean AUC (0.898), with random forest
+and gradient boosting close behind, while single decision trees performed worst.
+We further showed that accuracy and F1 can favour degenerate classifiers on
+imbalanced clinical data, and that MCC and AUC should guide model selection.
+Future work will extend the study to large multi-centre longitudinal EHR
+cohorts, multi-label disease prediction, and explainable, calibrated models
+suitable for deployment in clinical decision support systems.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
