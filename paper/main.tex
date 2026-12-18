@@ -32,28 +32,7 @@ email@domain.com}
 \maketitle
 
 \begin{abstract}
-Machine learning (ML) is increasingly used to screen for disease from routinely
-collected clinical data, yet published comparisons are often limited to a single
-disease, a single train/test split, and accuracy alone, which makes it hard to
-know which algorithm to choose for a new clinical task. This paper presents a
-controlled comparison of nine supervised classifiers---logistic regression (LR),
-Gaussian naive Bayes (NB), $k$-nearest neighbours (KNN), decision tree (DT),
-support vector machine (SVM), multilayer perceptron (MLP), random forest (RF),
-XGBoost (XGB) and LightGBM (LGBM)---on five public clinical datasets covering
-heart disease, diabetes, chronic kidney disease, liver disease and breast cancer
-(2{,}623 patients in total). All models share one leakage-free preprocessing
-pipeline and are evaluated with $3\times10$-fold repeated stratified
-cross-validation using accuracy, F1, ROC-AUC and Matthews correlation coefficient
-(MCC), followed by Friedman and Holm-corrected Wilcoxon tests. Differences
-between algorithms are statistically significant (Friedman $\chi^2=298.2$,
-$p<10^{-59}$ on AUC). Regularised logistic regression obtains the best mean rank
-(AUC rank 3.43, mean AUC 0.898), closely followed by random forest (3.88, 0.895)
-and the two gradient-boosting methods, while single decision trees rank last.
-The dataset, rather than the algorithm, explains most of the variance:
-mean AUC ranges from 0.99 on kidney disease to 0.71 on liver disease. We also show
-that accuracy and F1 can reward degenerate classifiers on imbalanced data, and
-recommend MCC and AUC as primary metrics for clinical model selection. Code and
-results are released for reproducibility.
+Accurate disease detection from electronic health records and routine clinical data remains challenging because existing comparative studies typically examine a single disease, rely on one train/test split and report accuracy alone, leaving practitioners without reliable guidance on which algorithm to choose. To address this gap, this paper presents a unified multi-disease benchmark that combines a leakage-free preprocessing pipeline with repeated stratified cross-validation and non-parametric statistical testing. Nine classifiers---logistic regression (LR), naive Bayes, $k$-nearest neighbours, decision tree (DT), support vector machine (SVM), multilayer perceptron, random forest (RF), XGBoost and LightGBM---are compared using accuracy, F1-score, area under the ROC curve (AUC) and the Matthews correlation coefficient (MCC). The framework is evaluated on five public clinical datasets covering heart disease, diabetes, chronic kidney disease, liver disease and breast cancer (2{,}623 patients) under $3\times10$-fold cross-validation with Friedman and Holm-corrected Wilcoxon tests. Experimental results show that differences between algorithms are significant (Friedman $\chi^2=298.2$, $p<10^{-59}$): regularised LR achieves the best mean AUC rank (3.43) and the highest mean AUC (0.898), ahead of RF (0.895, Holm $p=0.024$) and gradient boosting, while DT ranks last (0.821), and the best per-disease AUC ranges from 0.996 for breast cancer to only 0.757 for liver disease. On the imbalanced liver dataset, SVM attains the highest F1-score (0.831) yet an MCC of only 0.017, exposing a near-trivial majority-class predictor. These findings confirm that well-regularised linear models remain strong, interpretable baselines for clinical screening and that MCC and AUC, rather than accuracy, should guide model selection.
 \end{abstract}
 
 \begin{IEEEkeywords}
