@@ -235,21 +235,19 @@ Holm correction~\cite{holm1979}. An ablation isolates the effects of stacking
 and thresholding. Finally, permutation importance~\cite{altmann2010} (drop in
 AUC, 10 repeats) of HSE-T is measured on a stratified 30\% hold-out split.
 
-\begin{table*}[t]
-\caption{Cross-validated performance (mean over $3\times10$ folds) of nine baselines and the proposed HSE-T on five disease datasets. Best value per dataset and metric in bold. Mean fold standard deviation of AUC: Heart 0.059, Diabetes 0.050, CKD 0.020, Liver 0.058, Breast 0.014.}
-\label{tab:main}
+\begin{figure*}[t]
 \centering
-\scriptsize
-\setlength{\tabcolsep}{2.3pt}
-\begin{tabular}{l|cccc|cccc|cccc|cccc|cccc}
-\toprule
-& \multicolumn{4}{c|}{Heart (Cleveland)} & \multicolumn{4}{c|}{Diabetes (Pima)} & \multicolumn{4}{c|}{CKD} & \multicolumn{4}{c|}{Liver (ILPD)} & \multicolumn{4}{c}{Breast cancer (WDBC)} \\
-Model & Acc & F1 & AUC & MCC & Acc & F1 & AUC & MCC & Acc & F1 & AUC & MCC & Acc & F1 & AUC & MCC & Acc & F1 & AUC & MCC \\
-\midrule
-\csname @@input\endcsname tables/main.tex 
-\bottomrule
-\end{tabular}
-\end{table*}
+\includegraphics[width=\textwidth]{figures/fig_rank_heatmap.pdf}
+\caption{Cross-validated performance (mean over $3\times10$ folds) of nine baselines and the proposed HSE-T on five disease datasets. Each cell shows the metric value; colour encodes the model's rank within that dataset and metric (dark = best, bold = rank 1). Mean fold standard deviation of AUC: Heart 0.059, Diabetes 0.050, CKD 0.020, Liver 0.058, Breast 0.014.}
+\label{fig:heat}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_forest_mcc.pdf}
+\caption{Forest plot of MCC with 95\% confidence intervals over the 30 folds; models are sorted within each dataset. Blue: HSE-T; black: best baseline (dashed line); grey: other baselines.}
+\label{fig:forest}
+\end{figure*}
 
 \begin{table*}[t]
 \caption{Overall comparison over five datasets: mean Friedman rank over 150 (dataset, fold) blocks (lower is better), mean metrics, and Holm-adjusted Wilcoxon $p$-values of each baseline versus HSE-T}
@@ -269,8 +267,9 @@ Model & AUC rank & MCC rank & Mean AUC & Mean MCC & Sensitivity & Specificity & 
 \section{Results and Analysis}
 
 \subsection{Per-Disease Performance}
-Table~\ref{tab:main} reports all models. Performance is dominated by the
-dataset: on CKD and breast cancer almost every model exceeds 0.98 AUC, whereas
+Fig.~\ref{fig:heat} reports every model, dataset and metric, and
+Fig.~\ref{fig:forest} adds 95\% confidence intervals for MCC. Performance is
+dominated by the dataset: on CKD and breast cancer almost every model exceeds 0.98 AUC, whereas
 on liver disease no model exceeds 0.77. HSE-T gives the best AUC, F1 and MCC on
 \textbf{diabetes} (0.840, 0.686, 0.496 vs.\ the best baselines' 0.837, 0.644,
 0.474) and the best AUC and MCC on \textbf{liver} disease (0.761, 0.382 vs.\
@@ -279,6 +278,9 @@ on liver disease no model exceeds 0.77. HSE-T gives the best AUC, F1 and MCC on
 model (SVM, 0.978). On \textbf{heart} disease, however, plain LR remains best
 (MCC 0.711 vs.\ 0.678 for HSE-T): with only 303 patients, the extra variance of
 fitting five learners and a threshold outweighs the gain from combining them.
+The confidence intervals (Fig.~\ref{fig:forest}) show that the liver gain is
+clear (HSE-T $0.382\pm0.038$ vs.\ LR $0.206\pm0.049$), whereas on the other
+datasets the intervals of HSE-T and the best baseline overlap.
 
 \subsection{Comparison with Baselines and Significance}
 Table~\ref{tab:rank} summarises all five diseases. The Friedman test rejects
@@ -295,10 +297,34 @@ HSE-T trades some sensitivity for much higher specificity (0.872 vs.\ 0.779) on
 the imbalanced datasets. Among the baselines, LR ranks first, followed by RF and
 the boosting models, and DT ranks last.
 
+The critical-difference diagram in Fig.~\ref{fig:cd} applies the stricter
+Nemenyi post-hoc test (CD $=1.11$ for 10 models and 150 blocks). Under this
+test HSE-T is significantly better than XGB, SVM, LGBM, NB, KNN, MLP and DT on
+AUC, and better than all baselines except LR on MCC; it is \emph{not}
+separable from LR (both metrics) or RF (AUC). Fig.~\ref{fig:gain} shows the
+paired, fold-by-fold differences between HSE-T and LR. On liver disease HSE-T
+improves MCC in 87\% of folds (median $\Delta$MCC $=+0.144$); on diabetes the
+gain is small (median $+0.012$, 53\% of folds); on CKD and breast cancer most
+folds are ties; on heart disease LR is better in about half of the folds.
+
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/sens_spec.pdf}
-\caption{Sensitivity and specificity of four baselines and HSE-T on each dataset. HSE-T adapts its threshold to disease prevalence.}
+\includegraphics[width=\columnwidth]{figures/fig_cd.pdf}
+\caption{Critical-difference diagrams (Nemenyi, $\alpha=0.05$) of mean ranks over 150 (dataset, fold) blocks. Models joined by a red bar are not significantly different.}
+\label{fig:cd}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_paired_gain.pdf}
+\caption{Paired per-fold difference between HSE-T and LR (30 folds per dataset). Values right of zero favour HSE-T.}
+\label{fig:gain}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_tradeoff.pdf}
+\caption{Operating points in ROC space. Arrows go from LR at the default threshold (open marker) to HSE-T at its learned threshold $\tau^{*}$ (filled); faint markers are the other baselines. Grey lines are iso-Youden index ($J$) contours.}
 \label{fig:sensspec}
 \end{figure}
 
@@ -327,7 +353,8 @@ Variant & AUC & F1 & MCC & Sens. & Spec. & Brier \\
 \end{table}
 
 \subsection{Clinical Operating Points}
-Fig.~\ref{fig:sensspec} shows how the learned threshold adapts to each disease.
+Fig.~\ref{fig:sensspec} shows how the learned threshold moves each operating
+point in ROC space.
 For \textbf{diabetes} (34.9\% positive) HSE-T lowers the threshold to a mean
 $\tau^{*}=0.30$, raising sensitivity from 0.552 (LR) to 0.777, which suits
 screening where missed cases are costly. For \textbf{liver} disease (71.4\%

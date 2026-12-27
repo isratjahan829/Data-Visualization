@@ -32,3 +32,9 @@ statistical tests and permutation importance (~12 min).
 python multidisease/run_proposed.py      # full run
 python multidisease/make_tables.py       # paper tables
 ```
+
+## Result figures
+`python multidisease/make_figures.py` builds the result figures (vector PDF +
+300-dpi PNG) in `paper/figures/fig_*`: rank heatmap, MCC forest plot with
+95% CIs, Nemenyi critical-difference diagrams, ROC-space operating-point
+trade-off, paired per-fold gains, and the ablation chart.
