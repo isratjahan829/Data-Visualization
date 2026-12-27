@@ -1,0 +1,25 @@
+\begin{algorithm}[t]
+\caption{HSE-T: training and inference}
+\label{alg:hset}
+\small
+\begin{algorithmic}[1]
+\Require Training set $\mathcal{D}=\{(\mathbf{x}_i,y_i)\}_{i=1}^{n}$; base learners
+  $\mathcal{M}=\{\text{LR},\text{SVM},\text{RF},\text{XGB},\text{LGBM}\}$; folds $K=5$;
+  threshold grid $\mathcal{T}=\{0.05,0.06,\dots,0.95\}$
+\Ensure Fitted $\{\hat f_m\}$, meta-learner $g$, threshold $\tau^{*}$
+\State Split $\mathcal{D}$ into $K$ stratified folds $\mathcal{D}_1,\dots,\mathcal{D}_K$
+\For{$k=1$ \textbf{to} $K$} \Comment{Stage 1: out-of-fold}
+  \For{\textbf{each} $m\in\mathcal{M}$}
+    \State Fit $\phi_k$ and $f_m$ on $\mathcal{D}\setminus\mathcal{D}_k$
+    \State $z_{i,m}\gets f_m(\phi_k(\mathbf{x}_i))$ for all $i\in\mathcal{D}_k$
+  \EndFor
+\EndFor
+\State Refit $\phi$ and every $\hat f_m$ on all of $\mathcal{D}$
+\State Fit meta-LR $g$ on $\{(\mathbf{z}_i,y_i)\}$ \Comment{Stage 2}
+\State $\tilde p_i\gets$ $K$-fold out-of-fold prediction of $g$ on $\mathbf{z}_i$
+\State $\tau^{*}\gets\arg\max_{\tau\in\mathcal{T}}\mathrm{MCC}\big(y,\mathbf{1}[\tilde p\ge\tau]\big)$ \Comment{Stage 3}
+\Statex \textbf{Inference} for a new patient $\mathbf{x}$:
+\State $\mathbf{z}\gets[\hat f_m(\phi(\mathbf{x}))]_{m\in\mathcal{M}}$;\; $\hat p\gets g(\mathbf{z})$
+\State \Return $\hat y=\mathbf{1}[\hat p\ge\tau^{*}]$ and risk score $\hat p$
+\end{algorithmic}
+\end{algorithm}

@@ -1,0 +1,30 @@
+% Proposed HSE-T architecture (TikZ) -- \input inside a figure environment
+\begin{tikzpicture}[
+  font=\scriptsize, >=stealth,
+  box/.style={draw, rounded corners=2pt, align=center, inner sep=2pt},
+  base/.style={box, fill=orange!12, minimum width=17mm, minimum height=4.6mm},
+  arr/.style={->, semithick}]
+\node[box, fill=gray!10, minimum height=24mm, text width=11mm] (x)
+  {Patient record\\ $\mathbf{x}$\\[2pt] \tiny labs,\\ \tiny vitals,\\ \tiny history};
+\node[box, fill=green!8, right=3mm of x, minimum height=24mm, text width=11mm] (pre)
+  {Pre-proc.\\ $\phi(\mathbf{x})$\\[2pt]\tiny impute\\ \tiny scale\\ \tiny one-hot};
+\draw[arr] (x) -- (pre);
+\foreach \n/\l [count=\i] in {lr/LR, svm/SVM (RBF), rf/Random forest, xgb/XGBoost, lgb/LightGBM}
+  \node[base] (\n) at ($(pre.east)+(15mm,{(3-\i)*6.2mm})$) {\l};
+\foreach \n [count=\i] in {lr,svm,rf,xgb,lgb} {
+  \draw[arr] (pre.east) -- (\n.west);
+  \node[right=0.5mm of \n, font=\tiny, inner sep=1pt] (p\i) {$p_{\i}$};}
+\node[draw, dashed, rounded corners, fit=(lr)(lgb)(p1)(p5), inner sep=1.5mm,
+  label={[font=\tiny\bfseries]above:Level 0: heterogeneous base learners}] (L0) {};
+\node[box, fill=blue!10, right=5mm of L0, text width=14mm, minimum height=14mm] (meta)
+  {\textbf{Level 1}\\ meta-LR\\[2pt] \tiny $\hat p=\sigma(\mathbf{w}^{\!\top}\mathbf{z}+b)$};
+\foreach \i in {1,...,5} \draw[arr] (p\i.east) -- (meta.west);
+\node[box, fill=red!8, right=3mm of meta, text width=16mm, minimum height=14mm] (thr)
+  {\textbf{Threshold}\\[2pt] \tiny $\hat y=\mathbf{1}[\hat p\ge\tau^{*}]$};
+\draw[arr] (meta) -- (thr);
+\node[below=3mm of thr, font=\tiny, align=center] (out) {disease /\\ no disease};
+\draw[arr] (thr) -- (out);
+\node[below=1mm of L0.south, anchor=north, font=\tiny, align=left] (note)
+  {Training: $\mathbf{z}=[p_1,\dots,p_5]$ = $K$-fold out-of-fold predictions;\\
+   $\tau^{*}=\arg\max_{\tau}\mathrm{MCC}$ on nested out-of-fold $\hat p$.};
+\end{tikzpicture}

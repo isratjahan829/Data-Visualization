@@ -1,0 +1,23 @@
+% Proposed methodology workflow (TikZ) -- \input inside a figure* environment
+\begin{tikzpicture}[
+  font=\scriptsize, >=stealth, node distance=4mm,
+  stage/.style={draw, rounded corners=2pt, fill=blue!6, align=center,
+                text width=23mm, minimum height=21mm, inner sep=2pt},
+  hdr/.style={font=\scriptsize\bfseries},
+  arr/.style={->, thick, blue!50!black}]
+\node[stage] (s1) {\textbf{1. Clinical data}\\[1pt]
+  Heart, Diabetes,\\ CKD, Liver,\\ Breast cancer\\ (2{,}623 patients)};
+\node[stage, right=of s1] (s2) {\textbf{2. Data cleaning}\\[1pt]
+  invalid zeros $\to$ NaN\\ strip/normalise\\ categorical codes\\ binary labels};
+\node[stage, right=of s2] (s3) {\textbf{3. Repeated CV}\\[1pt]
+  $3\times10$ stratified\\ outer folds\\ (train / test)};
+\node[stage, right=of s3, fill=green!7] (s4) {\textbf{4. In-fold preproc.}\\[1pt]
+  median / mode\\ imputation\\ z-score scaling\\ one-hot encoding};
+\node[stage, right=of s4, fill=orange!10] (s5) {\textbf{5. Modelling}\\[1pt]
+  9 baselines\\ (LR, NB, KNN, DT,\\ SVM, MLP, RF,\\ XGB, LGBM)\\ + \textbf{HSE-T}};
+\node[stage, right=of s5] (s6) {\textbf{6. Evaluation}\\[1pt]
+  Acc, F1, AUC, MCC,\\ Sens., Spec., Brier\\ Friedman +\\ Wilcoxon--Holm\\ perm. importance};
+\foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6} \draw[arr] (\a) -- (\b);
+\draw[arr, dashed] (s3.south) -- ++(0,-3.5mm) -| node[pos=0.25, below, font=\tiny]
+  {fit on training fold only; apply to held-out fold (no leakage)} (s5.south);
+\end{tikzpicture}

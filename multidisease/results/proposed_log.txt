@@ -1,0 +1,201 @@
+
+== Heart (Cleveland) (142s)
+             auc     f1    mcc
+model                         
+DT         0.783  0.791  0.540
+HSE-T      0.912  0.854  0.678
+KNN        0.897  0.844  0.648
+LGBM       0.883  0.832  0.635
+LR         0.918  0.871  0.711
+LR+T       0.918  0.869  0.706
+MLP        0.871  0.815  0.579
+NB         0.874  0.805  0.600
+RF         0.909  0.843  0.657
+SVM        0.906  0.855  0.685
+Stack@0.5  0.912  0.864  0.698
+Vote+T     0.909  0.841  0.661
+Vote@0.5   0.909  0.851  0.674
+XGB        0.893  0.831  0.630
+
+== Diabetes (Pima) (174s)
+             auc     f1    mcc
+model                         
+DT         0.771  0.630  0.439
+HSE-T      0.840  0.686  0.496
+KNN        0.807  0.618  0.433
+LGBM       0.808  0.630  0.443
+LR         0.837  0.618  0.468
+LR+T       0.837  0.651  0.461
+MLP        0.830  0.562  0.416
+NB         0.816  0.617  0.435
+RF         0.832  0.644  0.474
+SVM        0.831  0.599  0.440
+Stack@0.5  0.840  0.615  0.452
+Vote+T     0.838  0.683  0.493
+Vote@0.5   0.838  0.633  0.466
+XGB        0.824  0.638  0.456
+
+== CKD (146s)
+             auc     f1    mcc
+model                         
+DT         0.961  0.968  0.919
+HSE-T      0.988  0.989  0.972
+KNN        0.988  0.963  0.913
+LGBM       0.990  0.986  0.966
+LR         0.991  0.987  0.968
+LR+T       0.991  0.987  0.966
+MLP        0.986  0.965  0.907
+NB         0.993  0.927  0.844
+RF         0.989  0.991  0.976
+SVM        0.989  0.991  0.978
+Stack@0.5  0.988  0.989  0.971
+Vote+T     0.988  0.989  0.972
+Vote@0.5   0.988  0.989  0.971
+XGB        0.990  0.985  0.962
+
+== Liver (ILPD) (165s)
+             auc     f1    mcc
+model                         
+DT         0.674  0.780  0.071
+HSE-T      0.761  0.675  0.382
+KNN        0.659  0.779  0.141
+LGBM       0.752  0.802  0.235
+LR         0.750  0.825  0.206
+LR+T       0.750  0.610  0.368
+MLP        0.587  0.823  0.024
+NB         0.726  0.562  0.352
+RF         0.757  0.812  0.225
+SVM        0.670  0.831  0.017
+Stack@0.5  0.761  0.824  0.203
+Vote+T     0.762  0.656  0.366
+Vote@0.5   0.762  0.823  0.232
+XGB        0.745  0.809  0.238
+
+== Breast cancer (WDBC) (164s)
+             auc     f1    mcc
+model                         
+DT         0.915  0.906  0.855
+HSE-T      0.995  0.970  0.953
+KNN        0.988  0.956  0.933
+LGBM       0.994  0.952  0.928
+LR         0.995  0.970  0.953
+LR+T       0.995  0.967  0.949
+MLP        0.986  0.911  0.867
+NB         0.987  0.909  0.859
+RF         0.991  0.945  0.915
+SVM        0.996  0.964  0.944
+Stack@0.5  0.995  0.969  0.952
+Vote+T     0.995  0.967  0.948
+Vote@0.5   0.995  0.966  0.948
+XGB        0.994  0.953  0.927
+{
+ "auc": {
+  "HSE-T": 3.6,
+  "LR": 3.95,
+  "RF": 4.5,
+  "XGB": 4.87,
+  "SVM": 5.21,
+  "LGBM": 5.23,
+  "NB": 5.89,
+  "KNN": 6.44,
+  "MLP": 6.71,
+  "DT": 8.6
+ },
+ "mcc": {
+  "HSE-T": 3.52,
+  "LR": 4.23,
+  "RF": 4.66,
+  "XGB": 5.14,
+  "LGBM": 5.22,
+  "SVM": 5.27,
+  "KNN": 6.01,
+  "NB": 6.26,
+  "MLP": 7.31,
+  "DT": 7.38
+ },
+ "f1": {
+  "LR": 4.01,
+  "SVM": 4.28,
+  "HSE-T": 4.56,
+  "RF": 4.61,
+  "XGB": 5.02,
+  "LGBM": 5.2,
+  "KNN": 6.04,
+  "MLP": 6.43,
+  "DT": 7.04,
+  "NB": 7.81
+ },
+ "acc": {
+  "LR": 3.75,
+  "SVM": 4.25,
+  "RF": 4.48,
+  "HSE-T": 4.97,
+  "XGB": 4.99,
+  "LGBM": 5.08,
+  "KNN": 6.05,
+  "MLP": 6.33,
+  "DT": 7.3,
+  "NB": 7.8
+ }
+}
+Traceback (most recent call last):
+  File "/home/user/Data-Visualization/multidisease/run_proposed.py", line 230, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/Data-Visualization/multidisease/run_proposed.py", line 194, in main
+    pi = permutation_importance(h, Xte, yte, scoring="roc_auc",
+                                n_repeats=10, random_state=SEED)
+  File "/usr/local/lib/python3.13/site-packages/sklearn/utils/_param_validation.py", line 218, in wrapper
+    return func(*args, **kwargs)
+  File "/usr/local/lib/python3.13/site-packages/sklearn/inspection/_permutation_importance.py", line 284, in permutation_importance
+    baseline_score = _weights_scorer(scorer, estimator, X, y, sample_weight)
+  File "/usr/local/lib/python3.13/site-packages/sklearn/inspection/_permutation_importance.py", line 28, in _weights_scorer
+    return scorer(estimator, X, y)
+  File "/usr/local/lib/python3.13/site-packages/sklearn/utils/validation.py", line 76, in inner_f
+    return f(*args, **kwargs)
+  File "/usr/local/lib/python3.13/site-packages/sklearn/metrics/_scorer.py", line 328, in __call__
+    return self._score(partial(_cached_call, None), estimator, X, y_true, **kwargs)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/sklearn/metrics/_scorer.py", line 472, in _score
+    return self._sign * self._score_func(y_true, y_pred, **scoring_kwargs)
+                        ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/sklearn/utils/_param_validation.py", line 191, in wrapper
+    return func(*args, **kwargs)
+  File "/usr/local/lib/python3.13/site-packages/sklearn/metrics/_ranking.py", line 751, in roc_auc_score
+    return _average_binary_score(
+        partial(_binary_roc_auc_score, max_fpr=max_fpr),
+    ...<3 lines>...
+        sample_weight=sample_weight,
+    )
+  File "/usr/local/lib/python3.13/site-packages/sklearn/metrics/_base.py", line 78, in _average_binary_score
+    return binary_metric(y_true_encoded, y_score, sample_weight=sample_weight)
+  File "/usr/local/lib/python3.13/site-packages/sklearn/metrics/_ranking.py", line 484, in _binary_roc_auc_score
+    fpr, tpr, _ = roc_curve(y_true, y_score, sample_weight=sample_weight)
+                  ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/sklearn/utils/_param_validation.py", line 191, in wrapper
+    return func(*args, **kwargs)
+  File "/usr/local/lib/python3.13/site-packages/sklearn/metrics/_ranking.py", line 1356, in roc_curve
+    _, fps, _, tps, thresholds = confusion_matrix_at_thresholds(
+                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        y_true, y_score, pos_label=pos_label, sample_weight=sample_weight
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/sklearn/utils/validation.py", line 76, in inner_f
+    return f(*args, **kwargs)
+  File "/usr/local/lib/python3.13/site-packages/sklearn/utils/_param_validation.py", line 191, in wrapper
+    return func(*args, **kwargs)
+  File "/usr/local/lib/python3.13/site-packages/sklearn/metrics/_ranking.py", line 1053, in confusion_matrix_at_thresholds
+    _sort_inputs_and_compute_classification_thresholds(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        y_true, y_score, sample_weight
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/sklearn/metrics/_ranking.py", line 926, in _sort_inputs_and_compute_classification_thresholds
+    y_score = column_or_1d(y_score)
+  File "/usr/local/lib/python3.13/site-packages/sklearn/utils/validation.py", line 1428, in column_or_1d
+    raise ValueError(
+        "y should be a 1d array, got an array of shape {} instead.".format(shape)
+    )
+ValueError: y should be a 1d array, got an array of shape (91, 2) instead.

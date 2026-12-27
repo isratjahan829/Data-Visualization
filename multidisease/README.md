@@ -20,3 +20,15 @@ cd paper && pdflatex main && bibtex main && pdflatex main && pdflatex main
 ```
 Protocol: 9 classifiers (LR, NB, KNN, DT, SVM, MLP, RF, XGBoost, LightGBM),
 3x10 repeated stratified CV, leakage-free preprocessing, Friedman + Holm-corrected Wilcoxon tests.
+
+## Proposed model: HSE-T
+`run_proposed.py` implements HSE-T (Heterogeneous Stacked Ensemble with
+MCC-optimised Threshold): LR, SVM, RF, XGBoost and LightGBM base learners,
+5-fold out-of-fold logistic meta-learner, and a decision threshold chosen on
+nested out-of-fold predictions to maximise MCC. It uses the same CV splits as
+the baselines and also produces the ablation, sensitivity/specificity figure,
+statistical tests and permutation importance (~12 min).
+```bash
+python multidisease/run_proposed.py      # full run
+python multidisease/make_tables.py       # paper tables
+```

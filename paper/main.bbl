@@ -89,6 +89,10 @@ L.~Grinsztajn, E.~Oyallon, and G.~Varoquaux, ``Why do tree-based models still
   Neural Information Processing Systems 35, Datasets and Benchmarks Track},
   2022.
 
+\bibitem{wolpert1992}
+D.~H. Wolpert, ``Stacked generalization,'' \emph{Neural Networks}, vol.~5,
+  no.~2, pp. 241--259, 1992.
+
 \bibitem{pedregosa2011}
 F.~Pedregosa \emph{et~al.}, ``Scikit-learn: Machine learning in {P}ython,''
   \emph{Journal of Machine Learning Research}, vol.~12, pp. 2825--2830, 2011.
@@ -112,9 +116,18 @@ G.~Ke, Q.~Meng, T.~Finley, T.~Wang, W.~Chen, W.~Ma, Q.~Ye, and T.-Y. Liu,
   \emph{Advances in Neural Information Processing Systems 30}, 2017, pp.
   3146--3154.
 
+\bibitem{brier1950}
+G.~W. Brier, ``Verification of forecasts expressed in terms of probability,''
+  \emph{Monthly Weather Review}, vol.~78, no.~1, pp. 1--3, 1950.
+
 \bibitem{holm1979}
 S.~Holm, ``A simple sequentially rejective multiple test procedure,''
   \emph{Scandinavian Journal of Statistics}, vol.~6, no.~2, pp. 65--70, 1979.
+
+\bibitem{altmann2010}
+A.~Altmann, L.~Tolo{\c{s}}i, O.~Sander, and T.~Lengauer, ``Permutation
+  importance: A corrected feature importance measure,'' \emph{Bioinformatics},
+  vol.~26, no.~10, pp. 1340--1347, 2010.
 
 \bibitem{collins2015}
 G.~S. Collins, J.~B. Reitsma, D.~G. Altman, and K.~G.~M. Moons, ``Transparent

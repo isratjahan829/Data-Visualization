@@ -9,6 +9,10 @@
 \usepackage{makecell}
 \usepackage{xcolor}
 \usepackage{url}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{positioning,calc,fit}
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{\sc e}\kern-.125emX}}
 
@@ -40,11 +44,11 @@ isratjahan2744829@gmail.com, israt15@ius.edu.bd}
 \maketitle
 
 \begin{abstract}
-Accurate disease detection from electronic health records and routine clinical data remains challenging because existing comparative studies typically examine a single disease, rely on one train/test split and report accuracy alone, leaving practitioners without reliable guidance on which algorithm to choose. To address this gap, this paper presents a unified multi-disease benchmark that combines a leakage-free preprocessing pipeline with repeated stratified cross-validation and non-parametric statistical testing. Nine classifiers---logistic regression (LR), naive Bayes, $k$-nearest neighbours, decision tree (DT), support vector machine (SVM), multilayer perceptron, random forest (RF), XGBoost and LightGBM---are compared using accuracy, F1-score, area under the ROC curve (AUC) and the Matthews correlation coefficient (MCC). The framework is evaluated on five public clinical datasets covering heart disease, diabetes, chronic kidney disease, liver disease and breast cancer (2{,}623 patients) under $3\times10$-fold cross-validation with Friedman and Holm-corrected Wilcoxon tests. Experimental results show that differences between algorithms are significant (Friedman $\chi^2=298.2$, $p<10^{-59}$): regularised LR achieves the best mean AUC rank (3.43) and the highest mean AUC (0.898), ahead of RF (0.895, Holm $p=0.024$) and gradient boosting, while DT ranks last (0.821), and the best per-disease AUC ranges from 0.996 for breast cancer to only 0.757 for liver disease. On the imbalanced liver dataset, SVM attains the highest F1-score (0.831) yet an MCC of only 0.017, exposing a near-trivial majority-class predictor. These findings confirm that well-regularised linear models remain strong, interpretable baselines for clinical screening and that MCC and AUC, rather than accuracy, should guide model selection.
+Accurate disease detection from electronic health records and routine clinical data remains challenging because single classifiers used at the default 0.5 decision threshold behave inconsistently across diseases and often collapse toward the majority class on imbalanced cohorts. To address this, this paper proposes HSE-T, a heterogeneous stacked ensemble that combines five diverse base learners---logistic regression (LR), support vector machine, random forest, XGBoost and LightGBM---through an out-of-fold logistic meta-learner, followed by a decision threshold optimised for the Matthews correlation coefficient (MCC). HSE-T is evaluated on five public clinical datasets covering heart disease, diabetes, chronic kidney disease, liver disease and breast cancer (2{,}623 patients) against nine baseline classifiers, using $3\times10$-fold repeated stratified cross-validation with leakage-free preprocessing, an ablation study, and Friedman and Holm-corrected Wilcoxon tests. Experimental results show that HSE-T attains the best mean rank on both the area under the ROC curve (AUC; 3.60) and MCC (3.52), raises mean MCC from 0.661 for the strongest baseline (LR) to 0.696 (Holm $p=0.001$), increases mean specificity from 0.779 to 0.872 and gives the lowest Brier score (0.095); on the imbalanced liver dataset MCC rises from 0.206 to 0.382. Its AUC gain over LR is not significant (0.899 vs.\ 0.898), and the ablation shows that most of the MCC gain comes from threshold optimisation. These findings confirm that combining heterogeneous learners with prevalence-aware thresholding offers a reliable, well-calibrated option for multi-disease clinical screening, while regularised LR remains a strong baseline.
 \end{abstract}
 
 \begin{IEEEkeywords}
-machine learning, disease prediction, electronic health records, clinical decision support, gradient boosting, model comparison, statistical testing
+machine learning, disease prediction, electronic health records, stacking ensemble, threshold optimisation, clinical decision support, model comparison
 \end{IEEEkeywords}
 
 \section{Introduction}
@@ -53,80 +57,90 @@ chronic kidney disease (CKD), liver disease and cancer account for the majority 
 deaths worldwide, and early detection substantially improves outcomes.
 Electronic health records (EHRs) and routine laboratory panels already contain the
 signals needed for screening---blood pressure, glucose, creatinine, bilirubin,
-haemoglobin, cytological measurements---and ML models trained on such tabular
-data are now a central component of clinical decision support
+haemoglobin, cytological measurements---and machine learning (ML) models trained
+on such tabular data are now a central component of clinical decision support
 systems~\cite{rajkomar2019,shickel2018}.
 
 A large body of work proposes ML models for individual diseases, e.g.\ hybrid
-random-forest/linear models for heart disease~\cite{mohan2019}. However, three
-problems limit how much these studies tell a practitioner choosing an algorithm
-for a \emph{new} task. First, most studies consider one disease, so it is
-unclear whether a winning algorithm generalises across clinical domains~\cite{uddin2019}.
-Second, many report a single random train/test split and accuracy only, which on
-small, imbalanced medical datasets yields high-variance and sometimes misleading
-estimates~\cite{chicco2020}. Third, statistical significance of differences
-between algorithms is rarely tested~\cite{demsar2006}. Systematic reviews have
-in fact found no performance benefit of complex ML over logistic regression
-for many clinical prediction problems~\cite{christodoulou2019}.
+random-forest/linear models for heart disease~\cite{mohan2019}. Three problems
+limit how much these studies help a practitioner facing a \emph{new} clinical
+task. First, most consider one disease, so it is unclear whether a winning
+algorithm generalises across clinical domains~\cite{uddin2019}. Second, many
+report a single train/test split and accuracy only, which on small, imbalanced
+medical datasets gives high-variance and sometimes misleading
+estimates~\cite{chicco2020}; in particular, the default 0.5 threshold ignores
+disease prevalence. Third, statistical significance is rarely
+tested~\cite{demsar2006}, and fair comparisons often find no benefit of complex
+ML over logistic regression~\cite{christodoulou2019}.
 
-This paper addresses these gaps with a reproducible multi-disease benchmark.
-Our contributions are:
+This paper addresses these gaps. Our contributions are:
 \begin{itemize}
-\item A unified, leakage-free pipeline that evaluates nine widely used classifiers,
-from linear models to gradient-boosted trees and neural networks, on five public
-clinical datasets covering five distinct diseases.
-\item A rigorous evaluation using repeated stratified cross-validation, four
-complementary metrics (accuracy, F1, ROC-AUC, MCC), and non-parametric
-statistical testing (Friedman, Wilcoxon signed-rank with Holm correction).
-\item An analysis of when model choice matters, showing that dataset
-difficulty dominates algorithm choice, that well-regularised LR is a very
-strong baseline, and that accuracy/F1 can hide clinically useless classifiers.
+\item \textbf{HSE-T}, a Heterogeneous Stacked Ensemble with MCC-optimised
+Threshold that fuses linear, kernel, bagging and boosting learners through an
+out-of-fold meta-learner and selects a prevalence-aware decision threshold by
+nested cross-validation (Fig.~\ref{fig:arch}, Algorithm~\ref{alg:hset}).
+\item A unified, leakage-free methodology (Fig.~\ref{fig:workflow}) that
+evaluates HSE-T and nine widely used classifiers on five public clinical
+datasets covering five diseases, with seven metrics and non-parametric
+statistical testing.
+\item An in-depth analysis including an ablation of the ensemble and threshold
+components, sensitivity/specificity trade-offs, calibration, computational cost
+and permutation-based feature importance.
 \end{itemize}
 
+\begin{figure*}[t]
+\centering
+\input{diagrams/workflow.tex}
+\caption{Workflow of the proposed methodology. Steps 4--6 are repeated inside each of the 30 outer folds; every preprocessing and modelling step is fitted on the training fold only.}
+\label{fig:workflow}
+\end{figure*}
+
 \section{Related Work}
-Clinical prediction from structured EHR data has been studied extensively;
-Shickel \emph{et al.}~\cite{shickel2018} survey deep-learning approaches, and
-Rajkomar \emph{et al.}~\cite{rajkomar2019} discuss opportunities and risks of ML
-in medicine. For heart disease, the Cleveland data~\cite{detrano1989} is a
-standard benchmark, and Mohan \emph{et al.}~\cite{mohan2019} report gains from
-combining RF with linear models. The Pima diabetes data~\cite{smith1988}, the
-Wisconsin diagnostic breast cancer (WDBC) data~\cite{street1993}, the UCI CKD
-data~\cite{rubini2015} and the Indian Liver Patient Dataset
-(ILPD)~\cite{ramana2012} are similarly popular single-disease benchmarks.
-Uddin \emph{et al.}~\cite{uddin2019} reviewed comparative studies of supervised
-algorithms for disease prediction and found SVM and RF to be the most frequently
-used, with RF most often reported as most accurate; however, the reviewed studies
-used heterogeneous protocols. Christodoulou \emph{et al.}~\cite{christodoulou2019}
-found that once comparisons are performed fairly, ML models rarely outperform
-logistic regression. On general tabular data, tree ensembles still tend to
-outperform deep networks~\cite{grinsztajn2022}. Demšar~\cite{demsar2006}
-established the Friedman test with post-hoc procedures as the recommended way to
-compare classifiers across multiple datasets, and Chicco and
-Jurman~\cite{chicco2020} argue for MCC over accuracy and F1 in binary
-classification. Our study combines these methodological recommendations in a
-single multi-disease comparison.
+Shickel \emph{et al.}~\cite{shickel2018} survey deep learning on structured EHR
+data, and Rajkomar \emph{et al.}~\cite{rajkomar2019} discuss opportunities and
+risks of ML in medicine. The Cleveland heart data~\cite{detrano1989}, Pima
+diabetes data~\cite{smith1988}, Wisconsin diagnostic breast cancer (WDBC)
+data~\cite{street1993}, UCI CKD data~\cite{rubini2015} and Indian Liver Patient
+Dataset (ILPD)~\cite{ramana2012} are standard single-disease benchmarks; Mohan
+\emph{et al.}~\cite{mohan2019} combined RF with linear models for heart disease.
+Uddin \emph{et al.}~\cite{uddin2019} reviewed comparative disease-prediction
+studies and found SVM and RF most used, with RF most often reported best, but
+under heterogeneous protocols. Christodoulou \emph{et al.}~\cite{christodoulou2019}
+found that fair comparisons rarely show ML outperforming logistic regression,
+whereas on general tabular data tree ensembles outperform deep
+networks~\cite{grinsztajn2022}. Stacked generalisation~\cite{wolpert1992} combines
+diverse learners through a meta-model trained on out-of-fold predictions.
+Methodologically, Demšar~\cite{demsar2006} recommends the Friedman test with
+post-hoc procedures for multi-dataset comparisons, and Chicco and
+Jurman~\cite{chicco2020} argue for MCC over accuracy and F1. HSE-T builds on
+stacking and uses MCC not only for evaluation but as the criterion for choosing
+the operating threshold.
 
-\section{Materials and Methods}
+\section{Proposed Methodology}
 
-\subsection{Datasets}
-We use five public, de-identified clinical datasets (Table~\ref{tab:data}).
-Each is a binary task: disease present vs.\ absent.
-\emph{Heart (Cleveland)}~\cite{detrano1989}: 303 patients with 13 attributes
-(age, sex, chest-pain type, resting blood pressure, cholesterol, ECG findings,
-maximum heart rate, exercise-induced angina, ST depression, number of major
-vessels, thallium scan); we use the widely distributed 303-record version with
-its binary \texttt{target} label. \emph{Diabetes (Pima)}~\cite{smith1988}: 768
-female patients of Pima Indian heritage with 8 attributes, including plasma
-glucose, insulin, BMI and diabetes pedigree function; physiologically impossible
-zero values of glucose, blood pressure, skin thickness, insulin and BMI were
-recoded as missing. \emph{CKD}~\cite{rubini2015}: 400 patients with 24 EHR
-attributes (11 numerical laboratory values, e.g.\ serum creatinine, blood urea,
-haemoglobin, packed cell volume, and 13 nominal ones, e.g.\ hypertension, diabetes,
-appetite, pedal oedema). \emph{Liver (ILPD)}~\cite{ramana2012}: 583 patients
-with 10 attributes (age, gender, bilirubin, alkaline phosphatase, ALT, AST,
-proteins, albumin, A/G ratio). \emph{Breast cancer (WDBC)}~\cite{street1993}:
-569 fine-needle aspirates with 30 cytological features; the positive class is
-malignant.
+
+\subsection{Overview}
+Fig.~\ref{fig:workflow} shows the six-stage workflow: (1)~collection of five
+clinical datasets, (2)~cleaning, (3)~repeated stratified cross-validation,
+(4)~in-fold preprocessing, (5)~training of nine baselines and the proposed
+HSE-T, and (6)~evaluation with statistical tests and interpretability analysis.
+
+\subsection{Datasets and Cleaning}
+We use five public, de-identified datasets (Table~\ref{tab:data}), each a binary
+task (disease vs.\ no disease). \emph{Heart (Cleveland)}~\cite{detrano1989}: 303
+patients, 13 attributes (age, sex, chest-pain type, blood pressure, cholesterol,
+ECG, maximum heart rate, exercise angina, ST depression, number of major vessels,
+thallium scan), widely distributed 303-record version with its binary
+\texttt{target}. \emph{Diabetes (Pima)}~\cite{smith1988}: 768 women, 8
+attributes; impossible zero values of glucose, blood pressure, skin thickness,
+insulin and BMI are recoded as missing. \emph{CKD}~\cite{rubini2015}: 400
+patients, 24 EHR attributes (11 laboratory values such as serum creatinine,
+blood urea and haemoglobin, and 13 nominal ones such as hypertension and pedal
+oedema); stray whitespace and `?' codes are normalised. \emph{Liver
+(ILPD)}~\cite{ramana2012}: 583 patients, 10 attributes (age, gender, bilirubin,
+enzymes, proteins). \emph{Breast (WDBC)}~\cite{street1993}: 569 aspirates, 30
+cytological features; positive class = malignant. The datasets differ in size,
+dimensionality, prevalence (34.9--71.4\%) and missingness (up to 10.6\%).
 
 \begin{table}[t]
 \caption{Characteristics of the five clinical datasets}
@@ -149,63 +163,84 @@ Total             & 2{,}623 & -- & -- & -- \\
 \end{tabular}
 \end{table}
 
-The datasets differ in size, dimensionality, class balance (34.9\%--71.4\%
-positives) and missingness (up to 10.6\% of cells), which makes them a useful
-testbed for how robust each algorithm is to typical EHR data characteristics.
+\subsection{In-Fold Preprocessing}
+Preprocessing $\phi(\cdot)$ is a scikit-learn~\cite{pedregosa2011} pipeline
+fitted on training data only: numerical features are median-imputed and
+z-score standardised; categorical features are mode-imputed and one-hot
+encoded, ignoring unseen categories. No resampling or feature selection is
+used, so differences reflect the classifiers.
 
-\subsection{Preprocessing}
-All preprocessing is part of a single scikit-learn~\cite{pedregosa2011}
-pipeline that is fitted on the training folds only and then applied to the
-held-out fold, preventing information leakage. Numerical features are imputed
-with the training-fold median and standardised to zero mean and unit variance.
-Categorical features (e.g.\ chest-pain type, thallium result, gender and the
-nominal CKD attributes) are imputed with the most frequent category and one-hot
-encoded; categories unseen in training are ignored. No feature selection or
-resampling was applied, so that differences reflect the classifiers themselves.
+\subsection{Baseline Classifiers}
+Nine baselines with fixed, commonly used hyperparameters:
+\textbf{LR} ($\ell_2$, $C{=}1$); \textbf{NB} (Gaussian); \textbf{KNN} ($k{=}7$);
+\textbf{DT} (CART, depth 6); \textbf{SVM}~\cite{cortes1995} (RBF, $C{=}1$,
+Platt probabilities); \textbf{MLP} (64--32 ReLU, Adam, early stopping);
+\textbf{RF}~\cite{breiman2001} (300 trees); \textbf{XGB}~\cite{chen2016} (300
+trees, depth 4, learning rate 0.05); \textbf{LGBM}~\cite{ke2017} (300 trees, 15
+leaves, learning rate 0.05). All baselines use the default threshold 0.5.
 
-\subsection{Classifiers}
-Nine algorithms representing the main families used in clinical ML were
-compared, with fixed, commonly used hyperparameters shared across all datasets:
-\textbf{LR}: $\ell_2$-regularised logistic regression ($C=1$);
-\textbf{NB}: Gaussian naive Bayes;
-\textbf{KNN}: $k=7$, Euclidean distance;
-\textbf{DT}: CART tree, maximum depth 6;
-\textbf{SVM}~\cite{cortes1995}: RBF kernel, $C=1$, Platt-scaled probabilities;
-\textbf{MLP}: two hidden layers (64, 32), ReLU, Adam, $\alpha=10^{-3}$, early stopping;
-\textbf{RF}~\cite{breiman2001}: 300 trees;
-\textbf{XGB}~\cite{chen2016}: 300 trees, depth 4, learning rate 0.05, subsampling 0.9/0.8;
-\textbf{LGBM}~\cite{ke2017}: 300 trees, 15 leaves, learning rate 0.05.
-Using one configuration per algorithm, rather than per-dataset tuning, mirrors
-how a practitioner would deploy an ``off-the-shelf'' model on a new disease and
-avoids the optimistic bias of tuning without nested validation.
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{\input{diagrams/architecture.tex}}
+\caption{Architecture of the proposed HSE-T model. Level-0 learners produce disease probabilities that a level-1 logistic meta-learner fuses; an MCC-optimised threshold $\tau^{*}$ yields the final decision.}
+\label{fig:arch}
+\end{figure}
+
+\input{diagrams/algorithm.tex}
+
+\subsection{Proposed Model: HSE-T}
+HSE-T (Fig.~\ref{fig:arch}, Algorithm~\ref{alg:hset}) has three stages.
+
+\textit{Stage 1 -- heterogeneous level-0 learners.} We choose the five
+baselines with complementary inductive biases: a linear model (LR), a kernel
+model (SVM), a bagging ensemble (RF) and two gradient-boosting ensembles (XGB,
+LGBM). For a training set of $n$ patients, $K{=}5$ stratified folds give an
+out-of-fold meta-feature matrix $\mathbf{Z}\in[0,1]^{n\times5}$, where
+$z_{i,m}=f_m^{(-k(i))}(\phi^{(-k(i))}(\mathbf{x}_i))$ is the probability from
+learner $m$ trained without the fold $k(i)$ containing patient $i$. Using
+out-of-fold predictions prevents the meta-learner from trusting overfitted
+base learners~\cite{wolpert1992}. The base learners are then refitted on all
+training data.
+
+\textit{Stage 2 -- meta-learner.} A logistic regression fuses the learners,
+\begin{equation}
+\hat p(\mathbf{x})=\sigma\Big(b+\sum_{m=1}^{5} w_m\, \hat f_m(\phi(\mathbf{x}))\Big),
+\end{equation}
+where $\sigma$ is the logistic function. Its few parameters make it hard to overfit
+on small cohorts, and the learned weights $w_m$ show which learner the ensemble
+relies on for each disease.
+
+\textit{Stage 3 -- MCC-optimised threshold.} Since prevalence varies from 35\%
+to 71\%, a fixed 0.5 threshold is not appropriate. We obtain nested out-of-fold
+meta-predictions $\tilde p_i$ ($K$-fold over $\mathbf{Z}$) and set
+\begin{equation}
+\tau^{*}=\arg\max_{\tau\in\{0.05,0.06,\dots,0.95\}}\ \mathrm{MCC}\big(y,\ \mathbf{1}[\tilde p\ge\tau]\big),
+\end{equation}
+breaking ties toward 0.5. Because $\tau^{*}$ is chosen only from training data,
+the test fold remains untouched. HSE-T outputs both the decision
+$\hat y=\mathbf{1}[\hat p\ge\tau^{*}]$ and the risk score $\hat p$.
 
 \subsection{Evaluation Protocol}
-Each model is evaluated with repeated stratified $10$-fold cross-validation
-with 3 repetitions (30 train/test splits per dataset, 1{,}350 fitted models in
-total). On each held-out fold we compute accuracy, precision, recall (sensitivity),
-F1, the area under the ROC curve (AUC), and MCC,
+All models use the same $3\times10$ repeated stratified cross-validation
+splits (seed 42; 30 outer folds per dataset). On each test fold we compute
+accuracy, F1, AUC, sensitivity, specificity, the Brier score~\cite{brier1950}
+$\frac1n\sum_i(\hat p_i-y_i)^2$ for calibration, and
 \begin{equation}
-\mathrm{MCC}=\frac{TP\,TN-FP\,FN}{\sqrt{(TP{+}FP)(TP{+}FN)(TN{+}FP)(TN{+}FN)}},
+\mathrm{MCC}=\frac{TP\,TN-FP\,FN}{\sqrt{(TP{+}FP)(TP{+}FN)(TN{+}FP)(TN{+}FN)}}.
 \end{equation}
-which is high only if a classifier performs well on both classes~\cite{chicco2020}.
-A decision threshold of 0.5 is used for threshold-dependent metrics. We report
-the mean over the 30 folds.
-
-For statistical comparison we follow Demšar~\cite{demsar2006}: models are ranked
-within each of the 150 (dataset, fold) blocks, and the Friedman test checks
-whether mean ranks differ. The best-ranked model is then compared with every
-other model by a two-sided Wilcoxon signed-rank test over paired fold scores,
-with Holm's step-down correction~\cite{holm1979} for the eight comparisons.
-Experiments were run in Python 3 with scikit-learn~\cite{pedregosa2011},
-XGBoost~\cite{chen2016} and LightGBM~\cite{ke2017}, using a fixed random seed
-(42).
+Following Demšar~\cite{demsar2006}, models are ranked within each of the 150
+(dataset, fold) blocks and compared with the Friedman test; HSE-T is then
+compared with every baseline by a two-sided Wilcoxon signed-rank test with
+Holm correction~\cite{holm1979}. An ablation isolates the effects of stacking
+and thresholding. Finally, permutation importance~\cite{altmann2010} (drop in
+AUC, 10 repeats) of HSE-T is measured on a stratified 30\% hold-out split.
 
 \begin{table*}[t]
-\caption{Cross-validated performance (mean over $3\times10$ folds) of nine classifiers on five disease datasets. Acc = accuracy, AUC = area under the ROC curve, MCC = Matthews correlation coefficient. Best value per dataset and metric in bold. Mean fold standard deviation of AUC: Heart 0.059, Diabetes 0.050, CKD 0.020, Liver 0.058, Breast 0.014.}
+\caption{Cross-validated performance (mean over $3\times10$ folds) of nine baselines and the proposed HSE-T on five disease datasets. Best value per dataset and metric in bold. Mean fold standard deviation of AUC: Heart 0.059, Diabetes 0.050, CKD 0.020, Liver 0.058, Breast 0.014.}
 \label{tab:main}
 \centering
 \scriptsize
-\setlength{\tabcolsep}{2.4pt}
+\setlength{\tabcolsep}{2.3pt}
 \begin{tabular}{l|cccc|cccc|cccc|cccc|cccc}
 \toprule
 & \multicolumn{4}{c|}{Heart (Cleveland)} & \multicolumn{4}{c|}{Diabetes (Pima)} & \multicolumn{4}{c|}{CKD} & \multicolumn{4}{c|}{Liver (ILPD)} & \multicolumn{4}{c}{Breast cancer (WDBC)} \\
@@ -216,145 +251,164 @@ Model & Acc & F1 & AUC & MCC & Acc & F1 & AUC & MCC & Acc & F1 & AUC & MCC & Acc
 \end{tabular}
 \end{table*}
 
-\section{Results}
-
-\subsection{Per-Disease Performance}
-Table~\ref{tab:main} reports all metrics, and Fig.~\ref{fig:heat} visualises
-AUC. Performance is dominated by the dataset. On \textbf{CKD} and
-\textbf{breast cancer}, nearly all models exceed 0.98 AUC; the best results are
-SVM on CKD (accuracy 0.989, MCC 0.978) and LR on WDBC (accuracy 0.978, F1 0.970,
-MCC 0.953, AUC 0.995, with SVM reaching the highest AUC of 0.996). These tasks are
-close to linearly separable in a few highly informative laboratory or cytological
-features (for CKD, routinely measured markers such as serum creatinine, haemoglobin and urine specific gravity), so
-added model capacity offers little benefit.
-
-On \textbf{heart disease}, LR is best on every metric (accuracy 0.855, F1 0.871,
-AUC 0.918, MCC 0.711), followed by SVM (AUC 0.906) and RF (0.909). On
-\textbf{diabetes}, LR has the highest accuracy (0.766) and AUC (0.837), whereas RF
-gives the best F1 (0.644) and MCC (0.474), reflecting its higher sensitivity
-(0.619 vs.\ 0.552). \textbf{Liver disease} is the hardest task: the best AUC is
-only 0.757 (RF), and MCC never exceeds 0.352.
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.92\textwidth]{figures/auc_heatmap.pdf}
-\caption{Mean cross-validated ROC-AUC for each classifier (columns) and disease dataset (rows). Darker is better.}
-\label{fig:heat}
-\end{figure*}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/roc_curves.pdf}
-\caption{Out-of-fold ROC curves (first CV repetition) of five representative classifiers on each dataset.}
-\label{fig:roc}
-\end{figure*}
-
-\subsection{When Accuracy and F1 Mislead}
-The liver dataset illustrates why metric choice matters in clinical settings.
-SVM attains the highest F1 on ILPD (0.831) and an accuracy of 0.712, which would
-make it look competitive, yet its MCC is only 0.017: with 71.4\% positive
-patients it predicts almost everyone as diseased (recall 0.992), i.e.\ it has
-essentially no ability to identify healthy patients. MLP behaves similarly (MCC
-0.024). Conversely, NB has the \emph{lowest} accuracy (0.560) and F1 (0.562) on
-ILPD but the \emph{highest} MCC (0.352), because it trades sensitivity for much
-higher precision (0.957). The ROC curves in Fig.~\ref{fig:roc} confirm that SVM's
-ranking of liver patients is clearly worse than that of LR, RF or XGB. Reporting
-only accuracy or F1, as many single-disease studies do, would therefore select a
-clinically useless model; threshold-free AUC and class-balanced MCC should be
-primary criteria, and the decision threshold should be calibrated to the
-clinical cost of false negatives versus false positives.
-
-\subsection{Overall Ranking and Statistical Significance}
-Table~\ref{tab:rank} and Fig.~\ref{fig:rank} summarise performance across all
-diseases. The Friedman test rejects the hypothesis that all algorithms perform
-equally on AUC ($\chi^2_8=298.2$, $p=9.8\times10^{-60}$), F1 ($\chi^2_8=241.0$,
-$p=1.4\times10^{-47}$) and accuracy ($\chi^2_8=283.9$, $p=1.1\times10^{-56}$).
-LR achieves the best mean AUC rank (3.43), the highest mean AUC (0.898), F1
-(0.854) and MCC (0.661). RF is a close second (rank 3.88, mean AUC 0.895), and
-its difference from LR is only marginally significant after Holm correction
-($p=0.024$). XGB and LGBM follow (ranks 4.18 and 4.54) and are significantly
-worse than LR ($p<10^{-3}$), although the absolute AUC gap is below 0.015. SVM is
-strong on F1 (rank 3.79, second best) but weaker on AUC, largely because of the
-liver dataset. NB, KNN and MLP form a middle group, and the single DT is clearly
-the worst (AUC rank 7.67, mean AUC 0.821), consistent with the high variance of
-single trees.
-
-\begin{table}[t]
-\caption{Mean rank over 150 (dataset, fold) blocks (lower is better), mean metrics over the five datasets, and Holm-adjusted Wilcoxon $p$-value of AUC versus the best model (LR)}
+\begin{table*}[t]
+\caption{Overall comparison over five datasets: mean Friedman rank over 150 (dataset, fold) blocks (lower is better), mean metrics, and Holm-adjusted Wilcoxon $p$-values of each baseline versus HSE-T}
 \label{tab:rank}
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3.2pt}
-\begin{tabular}{lcccccc}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lccccccccc}
 \toprule
-Model & \makecell{AUC\\rank} & \makecell{F1\\rank} & \makecell{Mean\\AUC} & \makecell{Mean\\F1} & \makecell{Mean\\MCC} & $p_{\text{Holm}}$ \\
+Model & AUC rank & MCC rank & Mean AUC & Mean MCC & Sensitivity & Specificity & Brier $\downarrow$ & $p_{\text{Holm}}$ (AUC) & $p_{\text{Holm}}$ (MCC) \\
 \midrule
 \csname @@input\endcsname tables/ranks.tex 
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
+
+\section{Results and Analysis}
+
+\subsection{Per-Disease Performance}
+Table~\ref{tab:main} reports all models. Performance is dominated by the
+dataset: on CKD and breast cancer almost every model exceeds 0.98 AUC, whereas
+on liver disease no model exceeds 0.77. HSE-T gives the best AUC, F1 and MCC on
+\textbf{diabetes} (0.840, 0.686, 0.496 vs.\ the best baselines' 0.837, 0.644,
+0.474) and the best AUC and MCC on \textbf{liver} disease (0.761, 0.382 vs.\
+0.757 and 0.352). On \textbf{breast cancer} it ties with LR as the best model
+(accuracy 0.978, MCC 0.953). On \textbf{CKD} it is within 0.006 MCC of the best
+model (SVM, 0.978). On \textbf{heart} disease, however, plain LR remains best
+(MCC 0.711 vs.\ 0.678 for HSE-T): with only 303 patients, the extra variance of
+fitting five learners and a threshold outweighs the gain from combining them.
+
+\subsection{Comparison with Baselines and Significance}
+Table~\ref{tab:rank} summarises all five diseases. The Friedman test rejects
+equal performance among the ten models on AUC ($\chi^2_9=364.3$,
+$p=5.7\times10^{-73}$) and MCC ($\chi^2_9=250.2$, $p=9.1\times10^{-49}$). HSE-T
+has the best mean rank on both AUC (3.60) and MCC (3.52). Its MCC is
+significantly higher than that of every baseline, including LR (0.696 vs.\
+0.661, $p_{\text{Holm}}=0.001$), and its AUC is significantly higher than all
+baselines except LR, where the difference (0.899 vs.\ 0.898) is not significant
+($p_{\text{Holm}}=0.73$). HSE-T also has the lowest Brier score (0.095), i.e.\
+the best-calibrated risk estimates. It does not win on every metric: LR has
+higher mean accuracy (0.861 vs.\ 0.837) and F1 (0.854 vs.\ 0.835), because
+HSE-T trades some sensitivity for much higher specificity (0.872 vs.\ 0.779) on
+the imbalanced datasets. Among the baselines, LR ranks first, followed by RF and
+the boosting models, and DT ranks last.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/avg_rank.pdf}
-\caption{Mean Friedman rank of each classifier on AUC and F1 across 150 (dataset, fold) blocks; lower is better.}
-\label{fig:rank}
+\includegraphics[width=\columnwidth]{figures/sens_spec.pdf}
+\caption{Sensitivity and specificity of four baselines and HSE-T on each dataset. HSE-T adapts its threshold to disease prevalence.}
+\label{fig:sensspec}
 \end{figure}
 
+\subsection{Ablation Study}
+Table~\ref{tab:ablation} separates the two components of HSE-T. At the default
+threshold, stacking matches LR in AUC (0.899) and lowers the Brier score, but
+does not raise MCC (0.655 vs.\ 0.661). The MCC-optimised threshold gives the
+largest gain: it lifts LR from 0.661 to 0.690 and the soft-voting ensemble from
+0.658 to 0.688. Combining both components gives the highest MCC (0.696). Hence
+stacking mainly improves ranking and calibration, while threshold optimisation
+turns that ranking into better balanced decisions.
+
+\begin{table}[t]
+\caption{Ablation study (mean over five datasets and $3\times10$ folds). Best in bold; Brier: lower is better}
+\label{tab:ablation}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{lcccccc}
+\toprule
+Variant & AUC & F1 & MCC & Sens. & Spec. & Brier \\
+\midrule
+\csname @@input\endcsname tables/ablation.tex 
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Clinical Operating Points}
+Fig.~\ref{fig:sensspec} shows how the learned threshold adapts to each disease.
+For \textbf{diabetes} (34.9\% positive) HSE-T lowers the threshold to a mean
+$\tau^{*}=0.30$, raising sensitivity from 0.552 (LR) to 0.777, which suits
+screening where missed cases are costly. For \textbf{liver} disease (71.4\%
+positive) all default-threshold baselines label almost everyone as diseased:
+LR's specificity is only 0.229 and SVM's is close to zero, which explains why
+SVM attains the highest liver F1 (0.831) with an MCC of just 0.017. HSE-T raises
+the threshold to $\tau^{*}=0.78$ and specificity to 0.872, at the cost of lower
+sensitivity (0.541). Clinically, the threshold should finally be set from the
+relative cost of false negatives and false positives; HSE-T exposes this choice
+explicitly rather than hiding it at 0.5.
+
+\subsection{Feature Importance}
+Table~\ref{tab:imp} lists the three most important features of HSE-T per
+dataset. They agree with clinical knowledge: plasma glucose and BMI for
+diabetes; number of major vessels, thallium scan and sex for heart disease;
+direct bilirubin and alanine aminotransferase (ALT) for liver disease; urine specific gravity, blood
+urea and haemoglobin for CKD. On CKD and WDBC the importances are small
+because many features are strongly correlated, so permuting one is compensated
+by the others.
+
+\begin{table}[t]
+\caption{Top-3 features of HSE-T by permutation importance (mean AUC drop on a 30\% hold-out set)}
+\label{tab:imp}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lp{0.80\columnwidth}}
+\toprule
+Dataset & Most important features (AUC drop) \\
+\midrule
+\csname @@input\endcsname tables/importance.tex 
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Computational Cost}
+HSE-T fits $5\times(K+1)=30$ base models per training set, taking 4.1\,s on
+average on a 4-core CPU, compared with 0.01\,s for LR and 0.49\,s for RF.
+Inference requires only five base predictions and one logistic function, i.e.\
+milliseconds per patient, so the cost matters only at training time.
+
 \section{Discussion}
-\textit{Simple models are strong baselines.} With careful preprocessing
-(imputation, scaling, one-hot encoding) and regularisation, LR matched or beat all
-ensembles and the neural network in AUC on four of five diseases. This agrees with the
-systematic review of Christodoulou \emph{et al.}~\cite{christodoulou2019} and
-reflects the small sample sizes (303--768 patients) and the strong, largely
-monotonic relationship between clinical risk factors and disease. LR also offers
-interpretable coefficients and well-calibrated probabilities, both important for
-clinical acceptance.
+\textit{Why HSE-T helps.} The five learners make partly different errors, and
+the meta-learner weights them per disease, which explains the small but
+consistent AUC and calibration gains. The larger improvement in MCC and
+specificity comes from replacing the fixed 0.5 threshold, which is
+inappropriate when prevalence differs from 50\%. Both components are learned
+inside the training folds, so the gains are not due to test-set tuning.
 
-\textit{Tree ensembles are the most robust non-linear choice.} RF, XGB and LGBM
-were never far from the best model on any dataset and achieved the best AUC on
-the hardest, most imbalanced task (liver), where non-linear interactions between
-enzyme levels appear to matter. They are therefore a safe default when the
-relationship between features and outcome is unknown, in line with general
-tabular-data benchmarks~\cite{grinsztajn2022}.
+\textit{Simple models remain strong.} Well-regularised LR is the best baseline,
+matches HSE-T in AUC and is best on the smallest dataset, in line with
+Christodoulou \emph{et al.}~\cite{christodoulou2019}. When interpretability and
+simplicity matter most, LR with a tuned threshold (MCC 0.690) captures most of
+HSE-T's benefit; HSE-T is preferable when calibrated risk scores and the most
+balanced decisions across diverse diseases are required.
 
-\textit{Kernel, distance and neural models are sensitive to the data.} SVM,
-KNN and MLP performed well on clean, balanced datasets but degraded on
-imbalanced ILPD, where the SVM and MLP collapsed toward the majority class. On
-datasets of a few hundred records the MLP has no advantage over simpler models.
+\textit{Metrics matter.} Accuracy and F1 rewarded degenerate classifiers on
+the liver data. We recommend reporting MCC, AUC, sensitivity, specificity and a
+calibration measure, together with repeated cross-validation and significance
+tests.
 
-\textit{Practical recommendation.} For a new EHR-based disease detection task we
-recommend (i) a leakage-free pipeline with in-fold imputation and encoding,
-(ii) LR and a tree ensemble (RF or gradient boosting) as the first two candidates,
-(iii) repeated stratified CV and statistical testing rather than a single
-split, and (iv) MCC and AUC, plus sensitivity at a clinically chosen threshold,
-instead of accuracy alone.
-
-\textit{Limitations.} The datasets are small, mostly single-centre and
-retrospective, and some come from narrow populations (e.g.\ Pima women,
-Indian liver patients), so absolute performance should not be expected to
-transfer to other hospitals without external validation~\cite{collins2015}.
-The 303-record Cleveland heart file is a widely redistributed derivative of
-the original UCI data whose labels are used as distributed. Each dataset
-models one disease independently; true multi-label prediction from a single
-longitudinal EHR, hyperparameter tuning with nested CV, probability calibration,
-cost-sensitive thresholds and explainability analysis (e.g.\ SHAP) are left for
-future work. Fold-level Friedman blocks are not fully independent because of
-repeated CV, so $p$-values should be read as indicative.
+\textit{Limitations.} The datasets are small, mostly single-centre and from
+narrow populations, so external validation is needed before
+deployment~\cite{collins2015}. The 303-record Cleveland file is a redistributed
+derivative whose labels are used as distributed. Hyperparameters were not
+tuned, each disease is modelled independently rather than as multi-label
+prediction from one longitudinal EHR, and fold-level Friedman blocks are not
+fully independent, so $p$-values are indicative.
 
 \section{Conclusion}
-We compared nine ML algorithms for the detection of five diseases---heart
-disease, diabetes, chronic kidney disease, liver disease and breast cancer---from
-clinical and EHR-derived tabular data under a single, leakage-free and
-statistically rigorous protocol. Differences between algorithms are significant
-but small compared with differences between diseases. Regularised logistic
-regression obtained the best overall rank and mean AUC (0.898), with random forest
-and gradient boosting close behind, while single decision trees performed worst.
-We further showed that accuracy and F1 can favour degenerate classifiers on
-imbalanced clinical data, and that MCC and AUC should guide model selection.
-Future work will extend the study to large multi-centre longitudinal EHR
-cohorts, multi-label disease prediction, and explainable, calibrated models
-suitable for deployment in clinical decision support systems.
+This paper proposed HSE-T, a heterogeneous stacked ensemble with an
+MCC-optimised decision threshold, and compared it with nine ML algorithms for
+detecting heart disease, diabetes, chronic kidney disease, liver disease and
+breast cancer under one leakage-free, statistically tested protocol. HSE-T
+achieved the best mean AUC and MCC ranks, significantly higher MCC than every
+baseline (0.696 vs.\ 0.661 for LR), higher specificity and the best calibration,
+while its AUC was on par with regularised LR. The ablation showed that
+prevalence-aware thresholding is the main source of improvement and stacking
+adds calibration and ranking quality. Future work will validate HSE-T on large
+multi-centre longitudinal EHR cohorts, extend it to multi-label disease
+prediction, and add cost-sensitive thresholds and per-patient explanations.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
